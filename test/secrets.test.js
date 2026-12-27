@@ -4,8 +4,11 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const {
   isPlaceholder,
+  isMaskedSecretValue,
+  isFilesystemPath,
   inspectSecretValue,
   findSecretsInExample,
+  looksLikeHighEntropyToken,
 } = require('../lib/secrets');
 const {
   fakeStripeLive,
@@ -49,6 +52,61 @@ describe('isPlaceholder', () => {
       assert.equal(isPlaceholder(value), true);
     });
   }
+});
+
+describe('masked / repeated-character placeholders', () => {
+  const masked = [
+    'sk_live_xxxxxxxxxxxxxxxx',
+    'sk_live_XXXXXXXXXXXXXXXX',
+    'ghp_' + 'x'.repeat(36),
+    'ghp_' + '*'.repeat(36),
+    'gho_' + '0'.repeat(36),
+    'AKIA' + '0'.repeat(16),
+    'AKIA' + 'X'.repeat(16),
+    'sk-' + 'x'.repeat(20),
+    'xoxb-' + '0'.repeat(20),
+  ];
+
+  for (const value of masked) {
+    it(`treats masked value as placeholder: ${value.slice(0, 24)}…`, () => {
+      assert.equal(isMaskedSecretValue(value), true);
+      assert.equal(isPlaceholder(value), true);
+      assert.equal(inspectSecretValue('SECRET', value).secret, false);
+    });
+  }
+
+  it('still detects mixed-character real-looking secrets', () => {
+    assert.equal(isMaskedSecretValue(fakeStripeLive()), false);
+    assert.equal(inspectSecretValue('STRIPE', fakeStripeLive()).secret, true);
+    assert.equal(inspectSecretValue('GH', fakeGitHubPat()).secret, true);
+    assert.equal(inspectSecretValue('AWS', fakeAwsKey()).secret, true);
+  });
+});
+
+describe('filesystem paths are not secrets', () => {
+  const paths = [
+    '/usr/local/share/application/config/settings.json',
+    '/etc/app/secrets/config.yaml',
+    './config/settings.json',
+    '../shared/config/app.json',
+    'C:/Users/app/local/share/config/settings.json',
+    'C:\\Users\\app\\local\\share\\config\\settings.json',
+    'usr/local/share/application/config/settings.json',
+  ];
+
+  for (const value of paths) {
+    it(`does not flag path ${value}`, () => {
+      assert.equal(isFilesystemPath(value), true, `expected path: ${value}`);
+      assert.equal(looksLikeHighEntropyToken(value), false);
+      assert.equal(inspectSecretValue('CONFIG_PATH', value).secret, false);
+      assert.equal(inspectSecretValue('API_SECRET', value).secret, false);
+    });
+  }
+
+  it('does not treat URLs as filesystem paths', () => {
+    assert.equal(isFilesystemPath('https://example.com/a/b/c.json'), false);
+    assert.equal(isFilesystemPath('postgres://u:p@localhost/db'), false);
+  });
 });
 
 describe('inspectSecretValue — true positives', () => {
@@ -98,6 +156,10 @@ describe('inspectSecretValue — false negatives (placeholders)', () => {
     ['DATABASE_URL', 'postgres://user:password@localhost:5432/mydb'],
     ['CALLBACK', 'https://example.com/oauth'],
     ['NAME', 'example'],
+    ['STRIPE_KEY', 'sk_live_xxxxxxxxxxxxxxxx'],
+    ['GH_TOKEN', 'ghp_' + '*'.repeat(36)],
+    ['AWS_KEY', 'AKIA' + '0'.repeat(16)],
+    ['CONFIG', '/usr/local/share/application/config/settings.json'],
   ];
 
   for (const [key, value] of safe) {
@@ -114,6 +176,8 @@ describe('findSecretsInExample', () => {
       Z_KEY: fakeStripeLive(),
       A_KEY: 'your_key_here',
       M_KEY: fakeGitHubPat(),
+      PATH_KEY: '/usr/local/share/application/config/settings.json',
+      MASKED: 'sk_live_xxxxxxxxxxxxxxxx',
     });
     assert.equal(findings.length, 2);
     assert.equal(findings[0].key, 'M_KEY');

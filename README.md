@@ -1,50 +1,93 @@
 # env-guard
 
-Zero-dependency Node.js CLI that checks `.env` against `.env.example` before git commits.
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Node.js](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](https://nodejs.org)
+[![Zero Deps](https://img.shields.io/badge/deps-0-success)](#is-it-safe)
 
-Catch missing keys, undocumented extras, accidental real secrets in example files, and unsafe git tracking — with a one-line pre-commit hook.
+**Catch broken `.env` files before you commit them.**
 
-## Quickstart
+`env-guard` compares your `.env` to `.env.example`, flags missing keys and accidental secrets, and can install a tiny pre-commit hook so you do not push a mess. It is a small Node.js CLI with zero install and zero dependencies.
+
+## Paste this in your terminal
+
+No install needed. Just run:
 
 ```bash
 npx env-guard
 ```
 
-Or install a pre-commit hook once:
+Want it to run automatically before every commit?
 
 ```bash
 npx env-guard init
 ```
 
-Requires **Node.js >= 18**. No runtime or development dependencies.
+## When you need this
 
-## Features
+- You copied a new teammate's `.env.example`, spun up the app, and only then noticed half the keys were missing.
+- You almost committed a real API key into `.env.example` because the placeholder looked "close enough."
+- Your `.env` keeps growing with random extras nobody documented, and `--strict` CI (or your future self) is about to yell.
 
-- **Missing keys** — present in `.env.example` but absent (or empty) in `.env`
-- **Unused keys** — present in `.env` but not documented in `.env.example`
-- **Secret leak detection** — flags likely real credentials in `.env.example` (`sk_live_`, `sk-`, `ghp_`, `gho_`, `AKIA`, `xoxb-`, `xoxp-`, JWTs, private keys, DB URLs with passwords, high-entropy tokens) while ignoring placeholders (`your_key_here`, `changeme`, `example`, `xxx`, `<...>`, `TODO`, booleans, ports, localhost URLs)
-- **Git safety** — warns if `.env` / `.env.*` (except `.env.example` / `.env.sample` / `.env.template`) is tracked or staged, or if `.env` is not gitignored
-- **Safe hook install** — `env-guard init` appends a managed block to `.git/hooks/pre-commit` without clobbering existing hooks
+## What you will see
 
-## Pre-commit hook
+Clean run:
 
-```bash
-# Install (idempotent; preserves other hook content)
-npx env-guard init
+```text
+env-guard - .env safety check
+env: .env  |  example: .env.example
 
-# Remove only the env-guard block
-npx env-guard init --remove
-# or
-npx env-guard uninstall
+✓ All checks passed
 ```
 
-## Flags
+Something is off:
+
+```text
+env-guard - .env safety check
+env: .env  |  example: .env.example
+
+Errors
+  • Missing key in .env: DATABASE_URL
+  • Possible real secret in .env.example: STRIPE_KEY (Stripe live key)
+
+Warnings
+  • Unused/extra key in .env: LEGACY_TOKEN
+
+✗ Failed with 2 error(s), 1 warning(s)
+```
+
+## The only 3 commands you need
+
+| What you want | Command |
+| --- | --- |
+| Check `.env` vs `.env.example` right now | `npx env-guard` |
+| Install the pre-commit hook | `npx env-guard init` |
+| Remove the hook | `npx env-guard uninstall` |
+
+## Is it safe?
+
+- **100% local.** It only reads files in your repo and talks to local `git`. No network calls for the check itself.
+- **Zero dependencies.** No runtime deps, no dev deps, nothing to audit or supply-chain worry about.
+- **No login or tracking.** No accounts, no telemetry, no phone-home.
+
+## If something goes wrong
+
+| What happened | Quick fix |
+| --- | --- |
+| `npx: command not found` | Install Node.js 18+ from [nodejs.org](https://nodejs.org), then reopen your terminal. |
+| `Example file not found` (exit `2`) | Add a `.env.example`, or point at yours with `--example path/to/file`. |
+| Hook never seems to run | Re-run `npx env-guard init` (it inserts after the shebang). Confirm `.git/hooks/pre-commit` exists and is executable. |
+| Passes locally but you wanted extras to fail | Use `npx env-guard --strict` so unused/extra `.env` keys become errors. |
+
+<details>
+<summary><strong>Power user flags &amp; API (click to expand)</strong></summary>
+
+### Flags
 
 | Flag | Description |
 | --- | --- |
 | `--env <path>` | Path to env file (default: `.env`) |
 | `--example <path>` | Path to example file (default: `.env.example`) |
-| `--strict` | Fail on warnings (e.g. unused keys) |
+| `--strict` | Treat warnings (unused keys) as errors |
 | `--json` | Machine-readable JSON output |
 | `--quiet` | Minimal output |
 | `--no-color` | Disable ANSI colors |
@@ -55,7 +98,9 @@ npx env-guard uninstall
 
 Colors respect `NO_COLOR` and non-TTY streams. Set `FORCE_COLOR=1` to force colors.
 
-## Exit codes
+Also available: `env-guard init --remove` (same as `uninstall`).
+
+### Exit codes
 
 | Code | Meaning |
 | --- | --- |
@@ -63,41 +108,38 @@ Colors respect `NO_COLOR` and non-TTY streams. Set `FORCE_COLOR=1` to force colo
 | `1` | Errors found (or warnings under `--strict`) |
 | `2` | Usage / configuration error (bad flags, missing example file) |
 
-## Sample output
-
-```text
-env-guard — .env safety check
-env: .env  |  example: .env.example
-
-Errors
-  • Missing key in .env: DATABASE_URL
-  • Possible real secret in .env.example: STRIPE_KEY (Stripe live key)
-  • .env is staged for commit
-
-Warnings
-  • Unused/extra key in .env: LEGACY_TOKEN
-
-✗ Failed with 3 error(s), 1 warning(s)
-```
-
-Clean run:
-
-```text
-env-guard — .env safety check
-env: .env  |  example: .env.example
-
-✓ All checks passed
-```
-
-## Programmatic use
+### Programmatic API
 
 ```js
-const { runCheck, summarize } = require('env-guard');
+const {
+  runCheck,
+  summarize,
+  formatReport,
+  formatJson,
+  parseEnv,
+  parseEnvFile,
+  compareKeys,
+  isPlaceholder,
+  inspectSecretValue,
+  findSecretsInExample,
+  checkGitSafety,
+  isSensitiveEnvFile,
+  installHook,
+  removeHook,
+  createColors,
+  runCli,
+  parseArgs,
+} = require('env-guard');
 
 const result = runCheck({ cwd: process.cwd(), strict: true });
 const { ok, errors, warnings } = summarize(result);
+
+// Or drive the CLI from code:
+// const code = runCli(['--strict', '--json'], { cwd: process.cwd() });
 ```
 
-## License
+`runCheck(options)` accepts: `cwd`, `envPath`, `examplePath`, `strict`, `treatEmptyAsMissing`, `skipGit`, plus optional `fs` / `execGit` overrides for tests.
+
+</details>
 
 MIT © FunkyBeatz

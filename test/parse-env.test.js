@@ -29,6 +29,11 @@ describe('parseEnv', () => {
     assert.equal(keys.get('BAR'), 'keep "quotes"');
   });
 
+  it('supports backtick-quoted values', () => {
+    const { keys } = parseEnv('FOO=`bar`\n');
+    assert.equal(keys.get('FOO'), 'bar');
+  });
+
   it('unescapes common sequences in double quotes', () => {
     const { keys } = parseEnv('FOO="a\\nb\\t\\"c\\\\d"\n');
     assert.equal(keys.get('FOO'), 'a\nb\t"c\\d');
@@ -51,6 +56,51 @@ describe('parseEnv', () => {
   it('does not strip hashes inside quotes', () => {
     const { keys } = parseEnv('TAG="#cool"\n');
     assert.equal(keys.get('TAG'), '#cool');
+  });
+
+  it('strips trailing comments after double-quoted values', () => {
+    const { keys } = parseEnv('A="bar" # note\n');
+    assert.equal(keys.get('A'), 'bar');
+  });
+
+  it('strips trailing comments after single-quoted values', () => {
+    const { keys } = parseEnv("B='baz' # trailing\n");
+    assert.equal(keys.get('B'), 'baz');
+  });
+
+  it('keeps hashes that are inside the quoted value', () => {
+    const { keys } = parseEnv('C="bar # not a comment"\nD=\'x # y\'\n');
+    assert.equal(keys.get('C'), 'bar # not a comment');
+    assert.equal(keys.get('D'), 'x # y');
+  });
+
+  it('supports escaped newlines inside double quotes on one line', () => {
+    const { keys } = parseEnv('A="line1\\nline2"\n');
+    assert.equal(keys.get('A'), 'line1\nline2');
+  });
+
+  it('supports multiline double-quoted values', () => {
+    const { keys, raw } = parseEnv('A="line1\nline2"\nB=ok\n');
+    assert.equal(keys.get('A'), 'line1\nline2');
+    assert.equal(keys.get('B'), 'ok');
+    assert.equal(raw.get('A').line, 1);
+    assert.equal(raw.get('B').line, 3);
+  });
+
+  it('supports multiline single-quoted values', () => {
+    const { keys } = parseEnv("MSG='hello\nworld'\n");
+    assert.equal(keys.get('MSG'), 'hello\nworld');
+  });
+
+  it('supports multiline quoted values with a trailing comment after close', () => {
+    const { keys } = parseEnv('A="line1\nline2" # note\nNEXT=1\n');
+    assert.equal(keys.get('A'), 'line1\nline2');
+    assert.equal(keys.get('NEXT'), '1');
+  });
+
+  it('handles escaped quotes spanning continued double-quoted lines', () => {
+    const { keys } = parseEnv('A="say \\"hi\\"\nthere"\n');
+    assert.equal(keys.get('A'), 'say "hi"\nthere');
   });
 
   it('skips invalid keys and lines without =', () => {
