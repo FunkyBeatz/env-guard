@@ -1,0 +1,48 @@
+{
+  "name": "env-guard",
+  "version": "1.0.0",
+  "description": "Zero-dependency CLI that checks .env vs .env.example before git commits",
+  "type": "commonjs",
+  "bin": {
+    "env-guard": "./bin/env-guard.js"
+  },
+  "main": "./lib/index.js",
+  "exports": {
+    ".": "./lib/index.js"
+  },
+  "files": [
+    "bin/",
+    "lib/",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node scripts/run-tests.js",
+    "env-guard": "node bin/env-guard.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "env",
+    "dotenv",
+    "environment",
+    "secrets",
+    "git",
+    "pre-commit",
+    "cli",
+    "security",
+    "lint",
+    "zero-dependency"
+  ],
+  "author": "FunkyBeatz",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/FunkyBeatz/env-guard.git"
+  },
+  "bugs": {
+    "url": "https://github.com/FunkyBeatz/env-guard/issues"
+  },
+  "homepage": "https://github.com/FunkyBeatz/env-guard#readme"
+}
