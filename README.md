@@ -22,9 +22,9 @@ Requires **Node.js >= 18**. No runtime or development dependencies.
 
 - **Missing keys** — present in `.env.example` but absent (or empty) in `.env`
 - **Unused keys** — present in `.env` but not documented in `.env.example`
-- **Secret leak detection** — flags likely real credentials in `.env.example` (`sk_live_`, `sk-`, `ghp_`, `gho_`, `AKIA`, `xoxb-`, `xoxp-`, JWTs, private keys, DB URLs with passwords, high-entropy tokens) while ignoring placeholders (`your_key_here`, `changeme`, `example`, `xxx`, `<...>`, `TODO`, booleans, ports, localhost URLs)
+- **Secret leak detection** — flags likely real credentials in `.env.example` (`sk_live_`, `sk-`, `ghp_`, `gho_`, `AKIA`, `xoxb-`, `xoxp-`, JWTs, private keys, DB URLs with passwords, high-entropy tokens) while ignoring placeholders (`your_key_here`, `changeme`, `example`, `xxx`, `<...>`, `TODO`, booleans, ports, localhost URLs, masked values like `sk_live_xxxx…` / `AKIA0000…`, and filesystem paths)
 - **Git safety** — warns if `.env` / `.env.*` (except `.env.example` / `.env.sample` / `.env.template`) is tracked or staged, or if `.env` is not gitignored
-- **Safe hook install** — `env-guard init` appends a managed block to `.git/hooks/pre-commit` without clobbering existing hooks
+- **Safe hook install** — `env-guard init` inserts a managed block right after the shebang in `.git/hooks/pre-commit` without clobbering existing hooks
 
 ## Pre-commit hook
 
