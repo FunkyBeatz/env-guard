@@ -89,6 +89,7 @@ describe('filesystem paths are not secrets', () => {
     '/etc/app/secrets/config.yaml',
     './config/settings.json',
     '../shared/config/app.json',
+    '~/config/settings.json',
     'C:/Users/app/local/share/config/settings.json',
     'C:\\Users\\app\\local\\share\\config\\settings.json',
     'usr/local/share/application/config/settings.json',
@@ -107,9 +108,41 @@ describe('filesystem paths are not secrets', () => {
     assert.equal(isFilesystemPath('https://example.com/a/b/c.json'), false);
     assert.equal(isFilesystemPath('postgres://u:p@localhost/db'), false);
   });
+
+  it('does not treat localhost URLs as secrets', () => {
+    assert.equal(inspectSecretValue('URL', 'http://localhost:3000').secret, false);
+    assert.equal(
+      inspectSecretValue('DATABASE_URL', 'postgres://user:password@localhost:5432/mydb').secret,
+      false
+    );
+  });
 });
 
-describe('inspectSecretValue — true positives', () => {
+describe('base64 / high-entropy tokens with / or +', () => {
+  // Crafted standard-base64-looking secret that includes both `/` and `+`
+  // (random bytes often omit those alphabet chars; keep the fixture deterministic).
+  const base64WithSlash =
+    'k8/Qm2+Vx9Lp4Zs7Yc1Rd0Tg3Wh6Uj5Nk2Bm8Fa4Xe9Pc7Hs1=';
+
+  it('builds a fixture that contains / or +', () => {
+    assert.ok(base64WithSlash.includes('/'), base64WithSlash);
+    assert.ok(base64WithSlash.includes('+'), base64WithSlash);
+    assert.equal(isFilesystemPath(base64WithSlash), false);
+  });
+
+  it('flags a realistic base64 secret containing /', () => {
+    assert.equal(looksLikeHighEntropyToken(base64WithSlash), true);
+    const result = inspectSecretValue('API_SECRET', base64WithSlash);
+    assert.equal(result.secret, true, `expected secret for ${base64WithSlash}`);
+  });
+
+  it('still ignores masked placeholders that contain /', () => {
+    assert.equal(inspectSecretValue('STRIPE_KEY', 'sk_live_xxxxxxxxxxxxxxxx').secret, false);
+    assert.equal(inspectSecretValue('TOKEN', 'xxxx/xxxx/xxxx/xxxx/xxxx/xxxx').secret, false);
+  });
+});
+
+describe('inspectSecretValue - true positives', () => {
   const cases = [
     ['STRIPE', fakeStripeLive(), 'Stripe live key'],
     ['OPENAI', fakeOpenAiStyle(), 'Stripe / OpenAI-style secret'],
@@ -142,7 +175,7 @@ describe('inspectSecretValue — true positives', () => {
   });
 });
 
-describe('inspectSecretValue — false negatives (placeholders)', () => {
+describe('inspectSecretValue - false negatives (placeholders)', () => {
   const safe = [
     ['API_KEY', 'your_key_here'],
     ['API_KEY', 'changeme'],

@@ -180,7 +180,7 @@ describe('hook install/remove', () => {
       '#!/bin/sh',
       'echo keep-old',
       MARKER_BEGIN,
-      '# Managed by env-guard — do not edit this block manually',
+      '# Managed by env-guard - do not edit this block manually',
       'if command -v env-guard >/dev/null 2>&1; then',
       '  env-guard || exit $?',
       'elif [ -x ./node_modules/.bin/env-guard ]; then',

@@ -61,6 +61,14 @@ describe('formatReport / formatJson', () => {
     assert.match(out, /All checks passed/);
   });
 
+  it('report header uses a plain hyphen (no em dash)', () => {
+    const out = formatReport(base(), { noColor: true });
+    const header = out.split('\n')[0];
+    assert.equal(header.includes('\u2014'), false);
+    assert.match(header, /^env-guard - \.env safety check$/);
+    assert.match(out, /^env-guard - \.env safety check\nenv: \.env {2}\| {2}example: \.env\.example/m);
+  });
+
   it('quiet mode is minimal on failure', () => {
     const out = formatReport(base({ missing: ['X'] }), { noColor: true, quiet: true });
     assert.match(out, /error/);
