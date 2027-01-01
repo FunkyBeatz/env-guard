@@ -44,8 +44,6 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     env:
-      # Full commit SHAs hit an npm GitFetcher/Arborist bug on npm < 10.9
-      # (https://github.com/npm/cli/issues/6723). We upgrade npm below.
       GUARD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       GUARD_REPO: ${{ github.repository }}
     defaults:
@@ -57,18 +55,15 @@ jobs:
         with:
           node-version: 20
 
-      - name: Upgrade npm for git SHA installs
-        run: |
-          set -euo pipefail
-          npm install -g npm@10.9.2
-          npm -v
-
+      # npx github:repo#<full-40-char-sha> hits npm GitFetcher/Arborist bug
+      # (npm/cli#6723) on Node 20's bundled npm. Short SHAs work; unique enough for CI.
       - name: Help via GitHub install
         run: |
           set -euo pipefail
           CACHE=$(mktemp -d)
-          GUARD_SPEC="github:${GUARD_REPO}#${GUARD_SHA}"
-          echo "Installing $GUARD_SPEC"
+          SHORT_SHA="${GUARD_SHA:0:12}"
+          GUARD_SPEC="github:${GUARD_REPO}#${SHORT_SHA}"
+          echo "Installing $GUARD_SPEC (short SHA; full SHA breaks npx on npm < fixed)"
           npm_config_cache="$CACHE" npx --yes "$GUARD_SPEC" --help
 
       - name: Passing check (exit 0)
@@ -76,7 +71,8 @@ jobs:
           set -euo pipefail
           CACHE=$(mktemp -d)
           PROJECT=$(mktemp -d)
-          GUARD_SPEC="github:${GUARD_REPO}#${GUARD_SHA}"
+          SHORT_SHA="${GUARD_SHA:0:12}"
+          GUARD_SPEC="github:${GUARD_REPO}#${SHORT_SHA}"
           cd "$PROJECT"
           cat > .env.example <<'EOF'
           DATABASE_URL=postgres://user:password@localhost:5432/mydb
@@ -95,7 +91,8 @@ jobs:
           set -euo pipefail
           CACHE=$(mktemp -d)
           PROJECT=$(mktemp -d)
-          GUARD_SPEC="github:${GUARD_REPO}#${GUARD_SHA}"
+          SHORT_SHA="${GUARD_SHA:0:12}"
+          GUARD_SPEC="github:${GUARD_REPO}#${SHORT_SHA}"
           cd "$PROJECT"
           cat > .env.example <<'EOF'
           DATABASE_URL=postgres://user:password@localhost:5432/mydb
