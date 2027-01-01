@@ -3,6 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](https://nodejs.org)
 [![Zero Deps](https://img.shields.io/badge/deps-0-success)](#is-it-safe)
+[![CI](https://github.com/FunkyBeatz/env-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/FunkyBeatz/env-guard/actions/workflows/ci.yml)
 
 **Catch broken `.env` files before you commit them.**
 

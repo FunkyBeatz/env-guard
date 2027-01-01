@@ -36,12 +36,10 @@ describe('hook install/remove', () => {
     assert.ok(hasEnvGuardBlock(content));
     assert.ok(content.includes('env-guard'));
 
-    // executable bit where supported
-    try {
+    // executable bit where POSIX modes are meaningful (not Windows)
+    if (process.platform !== 'win32') {
       const mode = fs.statSync(result.hookPath).mode;
       assert.ok(mode & 0o111);
-    } catch {
-      // ignore on exotic FS
     }
   });
 
