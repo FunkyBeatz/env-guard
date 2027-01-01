@@ -125,7 +125,7 @@ Warnings
 | `Example file not found` (exit `2`) | Add a `.env.example`, or point at yours with `--example path/to/file`. |
 | `Example file not found: ...\.env.example` | Create `.env.example` in the project root (the folder you run the command from). |
 | On Windows, the file is really named `.env.example.txt` with the extension hidden | Rename it to `.env.example`, or check with `Get-ChildItem -Force .env*`. |
-| The example file lives somewhere else | Use `--example path/to/file` (and `--env path/to/.env` if needed). |
+| The example file lives somewhere else | Use `--example path/to/file` (and `--env path/to/.env`). |
 | `npm error could not determine executable to run` | You ran `npx env-guard`, which is a different npm package; use `npx github:FunkyBeatz/env-guard`. |
 | Hook never seems to run | Re-run `npx github:FunkyBeatz/env-guard init` (it inserts after the shebang). Confirm `.git/hooks/pre-commit` exists and is executable. |
 | Passes locally but you wanted extras to fail | Use `npx github:FunkyBeatz/env-guard --strict` so unused/extra `.env` keys become errors. |
