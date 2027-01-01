@@ -36,12 +36,10 @@ describe('hook install/remove', () => {
     assert.ok(hasEnvGuardBlock(content));
     assert.ok(content.includes('env-guard'));
 
-    // executable bit where supported
-    try {
+    // executable bit where POSIX modes are meaningful (not Windows)
+    if (process.platform !== 'win32') {
       const mode = fs.statSync(result.hookPath).mode;
       assert.ok(mode & 0o111);
-    } catch {
-      // ignore on exotic FS
     }
   });
 
@@ -172,21 +170,61 @@ describe('hook install/remove', () => {
     assert.ok(after.includes('echo keep2'));
     assert.ok(!hasEnvGuardBlock(after));
   });
+
+  it('removeHook cleans previous-version blocks that used npx env-guard', () => {
+    const hookPath = path.join(dir, '.git', 'hooks', 'pre-commit');
+    fs.mkdirSync(path.dirname(hookPath), { recursive: true });
+    const oldBlock = [
+      '#!/bin/sh',
+      'echo keep-old',
+      MARKER_BEGIN,
+      '# Managed by env-guard - do not edit this block manually',
+      'if command -v env-guard >/dev/null 2>&1; then',
+      '  env-guard || exit $?',
+      'elif [ -x ./node_modules/.bin/env-guard ]; then',
+      '  ./node_modules/.bin/env-guard || exit $?',
+      'elif command -v npx >/dev/null 2>&1; then',
+      '  npx env-guard || exit $?',
+      'else',
+      '  echo "env-guard: not found on PATH; skipping env check" >&2',
+      'fi',
+      MARKER_END,
+      '',
+    ].join('\n');
+    fs.writeFileSync(hookPath, oldBlock, 'utf8');
+
+    assert.ok(hasEnvGuardBlock(fs.readFileSync(hookPath, 'utf8')));
+    assert.ok(fs.readFileSync(hookPath, 'utf8').includes('npx env-guard'));
+
+    const result = removeHook(dir);
+    assert.equal(result.removed, true);
+    const after = fs.readFileSync(hookPath, 'utf8');
+    assert.ok(after.includes('echo keep-old'));
+    assert.ok(!hasEnvGuardBlock(after));
+    assert.ok(!after.includes('npx env-guard'));
+  });
 });
 
 describe('HOOK_SNIPPET single-invocation semantics', () => {
-  it('does not chain npx --no-install into a second npx on failure', () => {
+  it('does not chain npx into a second run on failure and uses GitHub fallback', () => {
     // Old buggy form: `npx --no-install … || npx env-guard` re-ran the check on failure
     assert.ok(!HOOK_SNIPPET.includes('npx --no-install env-guard 2>/dev/null || npx env-guard'));
     assert.ok(!/npx --no-install.*\|\|.*\bnpx\b/.test(HOOK_SNIPPET.replace(/\n/g, ' ')));
 
+    // Must not use the npm-registry form
+    assert.ok(!/\bnpx(?:\s+--yes)?\s+env-guard\b/.test(HOOK_SNIPPET));
+
     // Each invocation path must propagate exit without falling through
-    assert.match(HOOK_SNIPPET, /env-guard \|\| exit \$\?/);
+    assert.match(HOOK_SNIPPET, /(?:^|\n)\s*env-guard \|\| exit \$\?/);
     assert.match(HOOK_SNIPPET, /\.\/node_modules\/\.bin\/env-guard \|\| exit \$\?/);
-    assert.match(HOOK_SNIPPET, /npx env-guard \|\| exit \$\?/);
+    assert.match(
+      HOOK_SNIPPET,
+      /npx --yes github:FunkyBeatz\/env-guard \|\| exit \$\?/
+    );
 
     // Only one npx *run* of env-guard (command -v npx may also appear)
-    const npxRuns = HOOK_SNIPPET.match(/\bnpx\s+(?:--no-install\s+)?env-guard\b/g) || [];
+    const npxRuns =
+      HOOK_SNIPPET.match(/\bnpx\s+(?:--yes\s+)?github:FunkyBeatz\/env-guard\b/g) || [];
     assert.equal(npxRuns.length, 1);
   });
 

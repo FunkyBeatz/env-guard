@@ -58,6 +58,8 @@ describe('runCli (in-process)', () => {
     const out = captureStream();
     assert.equal(runCli(['--help'], { stdout: out, stderr: captureStream() }), EXIT_OK);
     assert.match(out.output, /Usage:/);
+    assert.match(out.output, /npx github:FunkyBeatz\/env-guard/);
+    assert.ok(!/\bnpx env-guard\b/.test(out.output));
 
     const out2 = captureStream();
     assert.equal(runCli(['--version'], { stdout: out2, stderr: captureStream() }), EXIT_OK);

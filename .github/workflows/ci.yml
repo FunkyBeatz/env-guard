@@ -1,0 +1,118 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# One in-flight run per ref so leftover macOS jobs from older heads
+# do not starve later runs (hosted macOS arm64 capacity is limited).
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.os }}, node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: [18, 20, 22]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ matrix.node }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Configure git identity for tests
+        run: |
+          git config --global user.email "ci@example.com"
+          git config --global user.name "env-guard CI"
+
+      - name: Run tests
+        run: npm test
+
+  github-install:
+    name: github-install (${{ matrix.os }})
+    # Same-repo only: fork PR head SHAs are not on github.repository
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      GUARD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      GUARD_REPO: ${{ github.repository }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # npx github:repo#<full-40-char-sha> hits npm GitFetcher/Arborist bug
+      # (npm/cli#6723) on Node 20's bundled npm. Short SHAs work; unique enough for CI.
+      - name: Help via GitHub install
+        run: |
+          set -euo pipefail
+          CACHE=$(mktemp -d)
+          SHORT_SHA="${GUARD_SHA:0:12}"
+          GUARD_SPEC="github:${GUARD_REPO}#${SHORT_SHA}"
+          echo "Installing $GUARD_SPEC (short SHA; full SHA breaks npx on npm < fixed)"
+          npm_config_cache="$CACHE" npx --yes "$GUARD_SPEC" --help
+
+      - name: Passing check (exit 0)
+        run: |
+          set -euo pipefail
+          CACHE=$(mktemp -d)
+          PROJECT=$(mktemp -d)
+          SHORT_SHA="${GUARD_SHA:0:12}"
+          GUARD_SPEC="github:${GUARD_REPO}#${SHORT_SHA}"
+          cd "$PROJECT"
+          cat > .env.example <<'EOF'
+          DATABASE_URL=postgres://user:password@localhost:5432/mydb
+          API_KEY=your_key_here
+          PORT=3000
+          EOF
+          cat > .env <<'EOF'
+          DATABASE_URL=postgres://user:password@localhost:5432/mydb
+          API_KEY=dev-local-not-a-real-secret
+          PORT=3000
+          EOF
+          npm_config_cache="$CACHE" npx --yes "$GUARD_SPEC" --skip-git
+
+      - name: Failing check (exit 1)
+        run: |
+          set -euo pipefail
+          CACHE=$(mktemp -d)
+          PROJECT=$(mktemp -d)
+          SHORT_SHA="${GUARD_SHA:0:12}"
+          GUARD_SPEC="github:${GUARD_REPO}#${SHORT_SHA}"
+          cd "$PROJECT"
+          cat > .env.example <<'EOF'
+          DATABASE_URL=postgres://user:password@localhost:5432/mydb
+          API_KEY=your_key_here
+          EOF
+          cat > .env <<'EOF'
+          API_KEY=only-this
+          EOF
+          set +e
+          npm_config_cache="$CACHE" npx --yes "$GUARD_SPEC" --skip-git
+          status=$?
+          set -e
+          if [ "$status" -ne 1 ]; then
+            echo "expected exit 1, got $status" >&2
+            exit 1
+          fi

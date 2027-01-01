@@ -103,6 +103,34 @@ describe('parseEnv', () => {
     assert.equal(keys.get('A'), 'say "hi"\nthere');
   });
 
+  it('unclosed double quote does not swallow following keys', () => {
+    const { keys, order } = parseEnv('BROKEN="no-close\nNEXT=ok\nTHIRD=1\n');
+    assert.equal(keys.get('BROKEN'), '"no-close');
+    assert.equal(keys.get('NEXT'), 'ok');
+    assert.equal(keys.get('THIRD'), '1');
+    assert.deepEqual(order, ['BROKEN', 'NEXT', 'THIRD']);
+  });
+
+  it('unclosed single quote does not swallow following keys', () => {
+    const { keys } = parseEnv("BROKEN='no-close\nNEXT=ok\n");
+    assert.equal(keys.get('BROKEN'), "'no-close");
+    assert.equal(keys.get('NEXT'), 'ok');
+  });
+
+  it('unclosed backtick quote does not swallow following keys', () => {
+    const { keys } = parseEnv('BROKEN=`no-close\nNEXT=ok\n');
+    assert.equal(keys.get('BROKEN'), '`no-close');
+    assert.equal(keys.get('NEXT'), 'ok');
+  });
+
+  it('valid multiline quoted values still work after unclosed-quote fix', () => {
+    const { keys } = parseEnv('A="line1\nline2"\nB=\'x\ny\'\nC=`p\nq`\nD=after\n');
+    assert.equal(keys.get('A'), 'line1\nline2');
+    assert.equal(keys.get('B'), 'x\ny');
+    assert.equal(keys.get('C'), 'p\nq');
+    assert.equal(keys.get('D'), 'after');
+  });
+
   it('skips invalid keys and lines without =', () => {
     const { keys } = parseEnv('not a key\n123BAD=1\nGOOD=yes\n');
     assert.equal(keys.size, 1);

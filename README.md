@@ -3,6 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](https://nodejs.org)
 [![Zero Deps](https://img.shields.io/badge/deps-0-success)](#is-it-safe)
+[![CI](https://github.com/FunkyBeatz/env-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/FunkyBeatz/env-guard/actions/workflows/ci.yml)
 
 **Catch broken `.env` files before you commit them.**
 
@@ -13,13 +14,13 @@
 No install needed. Just run:
 
 ```bash
-npx env-guard
+npx github:FunkyBeatz/env-guard
 ```
 
 Want it to run automatically before every commit?
 
 ```bash
-npx env-guard init
+npx github:FunkyBeatz/env-guard init
 ```
 
 ## When you need this
@@ -59,9 +60,9 @@ Warnings
 
 | What you want | Command |
 | --- | --- |
-| Check `.env` vs `.env.example` right now | `npx env-guard` |
-| Install the pre-commit hook | `npx env-guard init` |
-| Remove the hook | `npx env-guard uninstall` |
+| Check `.env` vs `.env.example` right now | `npx github:FunkyBeatz/env-guard` |
+| Install the pre-commit hook | `npx github:FunkyBeatz/env-guard init` |
+| Remove the hook | `npx github:FunkyBeatz/env-guard uninstall` |
 
 ## Is it safe?
 
@@ -75,8 +76,8 @@ Warnings
 | --- | --- |
 | `npx: command not found` | Install Node.js 18+ from [nodejs.org](https://nodejs.org), then reopen your terminal. |
 | `Example file not found` (exit `2`) | Add a `.env.example`, or point at yours with `--example path/to/file`. |
-| Hook never seems to run | Re-run `npx env-guard init` (it inserts after the shebang). Confirm `.git/hooks/pre-commit` exists and is executable. |
-| Passes locally but you wanted extras to fail | Use `npx env-guard --strict` so unused/extra `.env` keys become errors. |
+| Hook never seems to run | Re-run `npx github:FunkyBeatz/env-guard init` (it inserts after the shebang). Confirm `.git/hooks/pre-commit` exists and is executable. |
+| Passes locally but you wanted extras to fail | Use `npx github:FunkyBeatz/env-guard --strict` so unused/extra `.env` keys become errors. |
 
 <details>
 <summary><strong>Power user flags &amp; API (click to expand)</strong></summary>
@@ -98,7 +99,7 @@ Warnings
 
 Colors respect `NO_COLOR` and non-TTY streams. Set `FORCE_COLOR=1` to force colors.
 
-Also available: `env-guard init --remove` (same as `uninstall`).
+Also available: `npx github:FunkyBeatz/env-guard init --remove` (same as `uninstall`).
 
 ### Exit codes
 
