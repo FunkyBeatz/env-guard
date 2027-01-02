@@ -23,6 +23,53 @@ Want it to run automatically before every commit?
 npx github:FunkyBeatz/env-guard init
 ```
 
+## Try it in 30 seconds
+
+Drop these two files in an empty folder (fake values only):
+
+`.env.example`
+
+```env
+DATABASE_URL=postgres://user:pass@localhost:5432/myapp
+API_KEY=your-api-key-here
+PORT=3000
+DEBUG=false
+NEW_FEATURE_FLAG=
+```
+
+`.env`
+
+```env
+DATABASE_URL=postgres://user:pass@localhost:5432/myapp
+API_KEY=dev-api-key-not-real
+PORT=3000
+LEGACY_TOKEN=old-token-value
+```
+
+Then run:
+
+```bash
+npx github:FunkyBeatz/env-guard
+```
+
+You should see exit code `1` and:
+
+```text
+env-guard - .env safety check
+env: .env  |  example: .env.example
+
+Errors
+  • Missing key in .env: DEBUG
+  • Missing key in .env: NEW_FEATURE_FLAG
+
+Warnings
+  • Unused/extra key in .env: LEGACY_TOKEN
+
+✗ Failed with 2 error(s), 1 warning(s)
+```
+
+Missing `DEBUG` / `NEW_FEATURE_FLAG` are errors; leftover `LEGACY_TOKEN` is a warning (use `--strict` if you want that to fail too).
+
 ## When you need this
 
 - You copied a new teammate's `.env.example`, spun up the app, and only then noticed half the keys were missing.
@@ -76,6 +123,10 @@ Warnings
 | --- | --- |
 | `npx: command not found` | Install Node.js 18+ from [nodejs.org](https://nodejs.org), then reopen your terminal. |
 | `Example file not found` (exit `2`) | Add a `.env.example`, or point at yours with `--example path/to/file`. |
+| `Example file not found: ...\.env.example` | Create `.env.example` in the project root (the folder you run the command from). |
+| On Windows, the file is really named `.env.example.txt` with the extension hidden | Rename it to `.env.example`, or check with `Get-ChildItem -Force .env*`. |
+| The example file lives somewhere else | Use `--example path/to/file` (and `--env path/to/.env`). |
+| `npm error could not determine executable to run` | You ran `npx env-guard`, which is a different npm package; use `npx github:FunkyBeatz/env-guard`. |
 | Hook never seems to run | Re-run `npx github:FunkyBeatz/env-guard init` (it inserts after the shebang). Confirm `.git/hooks/pre-commit` exists and is executable. |
 | Passes locally but you wanted extras to fail | Use `npx github:FunkyBeatz/env-guard --strict` so unused/extra `.env` keys become errors. |
 
